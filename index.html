@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>俄罗斯方块闯关</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html{height:100%;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+body{font-family:'Segoe UI',Arial,'PingFang SC','Microsoft YaHei',sans-serif;background:#0a0a2e;color:#fff;height:100%;overflow:hidden;user-select:none;-webkit-user-select:none}
+#app{height:100%;display:flex;justify-content:center;align-items:center}
+
+/* ===== 开始界面 ===== */
+#startScreen{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(135deg,#0a0a2e,#1a1a4e);z-index:100}
+#startScreen h1{font-size:52px;background:linear-gradient(90deg,#00f0f0,#f0f000,#f0a000,#f000f0,#00f0f0);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-size:200%;animation:rainbow 3s linear infinite;margin-bottom:10px}
+#startScreen .subtitle{color:#8888cc;margin-bottom:40px;font-size:16px}
+@keyframes rainbow{0%{background-position:0%}100%{background-position:200%}}
+.btn{background:linear-gradient(135deg,#6366f1,#8b5cf6);border:none;color:#fff;padding:14px 48px;font-size:18px;border-radius:12px;cursor:pointer;margin:8px;transition:all .2s;min-width:220px}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 25px rgba(99,102,241,.4)}
+.btn:active{transform:translateY(0)}
+.btn-sm{padding:10px 24px;font-size:14px;min-width:auto}
+
+/* ===== 关卡选择 ===== */
+#levelSelect{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;background:linear-gradient(135deg,#0a0a2e,#1a1a4e);z-index:100;overflow-y:auto}
+#levelSelect h2{font-size:36px;margin-bottom:20px;color:#ffd700}
+.level-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;max-width:600px;padding:20px;width:100%}
+.level-card{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.15);border-radius:12px;padding:16px;text-align:center;cursor:pointer;transition:all .2s}
+.level-card:hover{border-color:#6366f1;background:rgba(99,102,241,.15);transform:translateY(-3px)}
+.level-card:active{transform:scale(.95)}
+.level-card.locked{opacity:.4;pointer-events:none}
+.level-card.current{border-color:#ffd700;box-shadow:0 0 20px rgba(255,215,0,.3)}
+.level-card .lnum{font-size:24px;font-weight:bold;color:#ffd700}
+.level-card .lname{font-size:13px;margin:4px 0;color:#ccc}
+.level-card .linfo{font-size:11px;color:#888}
+
+/* ==================== 桌面布局（默认） ==================== */
+#gameScreen{display:none;gap:24px;align-items:flex-start;padding:20px}
+.game-main{position:relative;flex-shrink:0}
+
+#gameCanvas{border:2px solid #333;border-radius:4px;display:block}
+
+.side{display:flex;flex-direction:column;gap:14px;width:200px}
+.box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:14px}
+.box h3{font-size:12px;color:#888;letter-spacing:1px;margin-bottom:8px;text-align:center}
+.box canvas{display:block;margin:0 auto}
+.info-row{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+.info-row .label{font-size:13px;color:#888}
+.info-row .value{font-size:22px;font-weight:bold}
+.progress-bar{width:100%;height:8px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;margin-top:8px}
+.progress-fill{height:100%;background:linear-gradient(90deg,#22c55e,#eab308,#ef4444);transition:width .3s;border-radius:4px}
+.controls{font-size:11px;line-height:2;color:#666}
+.controls kbd{background:rgba(255,255,255,.12);padding:1px 5px;border-radius:3px;font-family:monospace;color:#aaa;font-size:10px}
+
+/* 桌面端隐藏触屏按钮 */
+.touch-controls{display:none}
+.mobile-top{display:none}
+
+/* ==================== 手机布局（紧凑版） ==================== */
+@media(max-width:768px), (hover:none) and (pointer:coarse){
+  body{overflow:hidden}
+  .side{display:none}
+
+  #gameScreen{flex-direction:column;align-items:center;gap:2px;padding:2px 0 0;height:100vh;justify-content:flex-start}
+
+  /* 顶部信息栏 - 更紧凑 */
+  .mobile-top{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;max-width:400px;padding:1px 6px;flex-shrink:0}
+  .mt-box{background:rgba(255,255,255,.06);border-radius:6px;padding:2px 6px;text-align:center}
+  .mt-box canvas{display:block}
+  .mt-label{font-size:8px;color:#555;line-height:1}
+  .mt-score{font-size:13px;font-weight:bold;line-height:1.1}
+  .mt-level{font-size:12px;color:#ffd700;line-height:1.1}
+  .mt-lines{font-size:12px;line-height:1.1}
+  .mt-combo{font-size:12px;color:#22c55e;line-height:1.1}
+  .mt-progress-text{font-size:9px;color:#888;line-height:1.1}
+
+  /* Canvas - 自适应缩小 */
+  .game-main{margin:0 auto;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  #gameCanvas{display:block;border-width:1px}
+
+  /* 底部触屏按钮 - 更小更紧凑 */
+  .touch-controls{display:flex;justify-content:center;align-items:center;gap:12px;width:100%;max-width:400px;padding:2px 6px 4px;flex-shrink:0;margin-top:auto}
+
+  /* D-pad - 缩小 */
+  .dpad{display:grid;grid-template-columns:44px 44px 44px;grid-template-rows:44px 44px 44px;gap:3px}
+  .tBtn{border:none;border-radius:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;transition:all .1s;-webkit-tap-highlight-color:transparent;touch-action:manipulation;padding:0;position:relative;overflow:hidden}
+  .tBtn:active{transform:scale(.85)}
+  .tBtn.dir{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2)}
+  .tBtn.dir:active{background:rgba(255,255,255,.25)}
+  .tBtn.action{background:rgba(99,102,241,.25);border:1px solid rgba(99,102,241,.4)}
+  .tBtn.action:active{background:rgba(99,102,241,.5)}
+
+  .btn-up{grid-column:2;grid-row:1}
+  .btn-left{grid-column:1;grid-row:2}
+  .btn-down{grid-column:2;grid-row:2}
+  .btn-right{grid-column:3;grid-row:2}
+
+  /* 右侧动作按钮 - 缩小 */
+  .action-btns{display:flex;flex-direction:column;gap:6px}
+  .action-btns .tBtn{width:48px;height:48px;font-size:22px;border-radius:10px}
+  .btn-drop{background:linear-gradient(135deg,rgba(239,68,68,.5),rgba(220,38,38,.5))!important;border:1px solid #ef4444!important;font-size:24px!important}
+  .btn-drop:active{background:linear-gradient(135deg,rgba(239,68,68,.8),rgba(220,38,38,.8))!important}
+  .btn-hold-act{background:linear-gradient(135deg,rgba(34,197,94,.4),rgba(16,185,129,.4))!important;border:1px solid #22c55e!important}
+  .btn-pause{font-size:16px!important}
+
+  /* 开始界面适配 */
+  #startScreen h1{font-size:32px}
+  #startScreen .subtitle{font-size:13px;margin-bottom:24px}
+  .btn{padding:10px 30px;font-size:15px;min-width:160px}
+
+  /* 关卡选择适配 */
+  #levelSelect h2{font-size:24px}
+  .level-grid{grid-template-columns:repeat(3,1fr);gap:8px;padding:10px}
+  .level-card{padding:10px 6px}
+
+  /* 叠加层适配 */
+  #pauseOverlay{font-size:26px}
+  #levelUpOverlay{font-size:22px}
+  #levelUpOverlay .sub{font-size:14px}
+  #gameOverOverlay h2{font-size:24px}
+  #gameOverOverlay .stat{font-size:14px}
+}
+
+/* 横屏手机 */
+@media(max-width:900px) and (orientation:landscape){
+  #gameScreen{flex-direction:row;align-items:center;gap:4px;padding:2px}
+  .game-main{flex-shrink:0}
+  .touch-controls{gap:6px;max-width:500px;margin-top:0}
+  .dpad{grid-template-columns:36px 36px 36px;grid-template-rows:36px 36px 36px;gap:2px}
+  .tBtn{font-size:16px;border-radius:8px}
+  .action-btns{gap:3px}
+  .action-btns .tBtn{width:40px;height:40px;font-size:18px}
+  .mobile-top{gap:4px;padding:1px 3px}
+  .mt-box{padding:2px 4px}
+  .mt-score{font-size:11px}
+  .mt-label{font-size:7px}
+  .btn-drop{font-size:20px!important}
+}
+
+/* ===== 叠加层 ===== */
+.overlay{position:absolute;inset:0;display:none;justify-content:center;align-items:center;flex-direction:column;z-index:50;border-radius:4px}
+.overlay.active{display:flex}
+#pauseOverlay{background:rgba(0,0,0,.75);font-size:40px;font-weight:bold;color:#ffd700}
+#levelUpOverlay{background:rgba(0,0,0,.8);font-size:36px;color:#ffd700;text-align:center}
+#levelUpOverlay .sub{font-size:18px;color:#aaa;margin-top:10px}
+#gameOverOverlay{background:rgba(0,0,0,.85);text-align:center}
+#gameOverOverlay h2{font-size:36px;color:#ef4444;margin-bottom:16px}
+#gameOverOverlay .stat{font-size:20px;margin:8px 0;color:#ccc}
+#gameOverOverlay .stat span{color:#ffd700;font-weight:bold}
+
+/* ===== 粒子 ===== */
+.particle{position:absolute;pointer-events:none;border-radius:50%;animation:particleFly 1s ease-out forwards}
+@keyframes particleFly{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 开始界面 -->
+  <div id="startScreen">
+    <h1>俄罗斯方块</h1>
+    <div class="subtitle">闯关模式</div>
+    <button class="btn" onclick="UI.startGame()">开始游戏</button>
+    <button class="btn" style="background:linear-gradient(135deg,#059669,#10b981)" onclick="UI.showLevels()">选择关卡</button>
+  </div>
+
+  <!-- 关卡选择 -->
+  <div id="levelSelect">
+    <h2>选择关卡</h2>
+    <div class="level-grid" id="levelGrid"></div>
+    <button class="btn btn-sm" style="margin-top:20px" onclick="UI.backToStart()">返回</button>
+  </div>
+
+  <!-- 游戏界面 -->
+  <div id="gameScreen">
+    <!-- 手机顶栏 -->
+    <div class="mobile-top">
+      <div class="mt-box"><div class="mt-label">下一个</div><canvas id="nextCanvasM" width="40" height="36"></canvas></div>
+      <div class="mt-box"><div class="mt-label">暂存</div><canvas id="holdCanvasM" width="40" height="36"></canvas></div>
+      <div class="mt-box"><div class="mt-label">分数</div><div class="mt-score" id="dScoreM">0</div></div>
+      <div class="mt-box"><div class="mt-label">关卡</div><div class="mt-level" id="dLevelM">1</div></div>
+      <div class="mt-box"><div class="mt-label">消除</div><div class="mt-lines" id="dLinesM">0</div></div>
+      <div class="mt-box"><div class="mt-label" id="dLevelNameM">新手村</div><div class="mt-progress-text" id="dGoalM">0/10</div></div>
+    </div>
+
+    <div class="game-main">
+      <canvas id="gameCanvas"></canvas>
+      <div class="overlay" id="pauseOverlay">⏸ 暂停</div>
+      <div class="overlay" id="levelUpOverlay">
+        <div>🎉 关卡通过！</div>
+        <div class="sub" id="levelUpText"></div>
+        <button class="btn btn-sm" style="margin-top:20px" onclick="game.nextLevel()">进入下一关</button>
+      </div>
+      <div class="overlay" id="gameOverOverlay">
+        <h2>游戏结束</h2>
+        <div class="stat">分数: <span id="goScore">0</span></div>
+        <div class="stat">关卡: <span id="goLevel">1</span></div>
+        <div class="stat">消除: <span id="goLines">0</span> 行</div>
+        <button class="btn btn-sm" style="margin-top:20px" onclick="game.restart()">重新开始</button>
+        <button class="btn btn-sm" style="background:#555" onclick="game.toMenu()">返回菜单</button>
+      </div>
+    </div>
+
+    <!-- 桌面侧栏（非手机才显示） -->
+    <div class="side">
+      <div class="box">
+        <h3>下一个</h3>
+        <canvas id="nextCanvas" width="100" height="100"></canvas>
+      </div>
+      <div class="box">
+        <h3>暂存 <kbd>C</kbd></h3>
+        <canvas id="holdCanvas" width="100" height="100"></canvas>
+      </div>
+      <div class="box">
+        <div class="info-row"><span class="label">分数</span><span class="value" id="dScore">0</span></div>
+        <div class="info-row"><span class="label">关卡</span><span class="value" id="dLevel">1</span></div>
+        <div class="info-row"><span class="label">消除</span><span class="value" id="dLines">0</span></div>
+        <div class="info-row"><span class="label">连击</span><span class="value" id="dCombo">0</span></div>
+      </div>
+      <div class="box">
+        <h3 id="dLevelName">新手村</h3>
+        <div class="progress-bar"><div class="progress-fill" id="dProgress"></div></div>
+        <div style="text-align:center;margin-top:6px;font-size:12px;color:#666" id="dGoal"></div>
+      </div>
+      <div class="box controls">
+        <kbd>←</kbd><kbd>→</kbd> 移动 &nbsp; <kbd>↑</kbd> 旋转<br>
+        <kbd>↓</kbd> 软降 &nbsp; <kbd>空格</kbd> 硬降<br>
+        <kbd>C</kbd> 暂存 &nbsp; <kbd>P</kbd> 暂停
+      </div>
+    </div>
+
+    <!-- 手机触屏按钮 -->
+    <div class="touch-controls" id="touchControls">
+      <div class="dpad">
+        <button class="tBtn dir btn-up" id="btnUp" title="旋转">↻</button>
+        <button class="tBtn dir btn-left" id="btnLeft" title="左移">◀</button>
+        <button class="tBtn dir btn-down" id="btnDown" title="软降">▼</button>
+        <button class="tBtn dir btn-right" id="btnRight" title="右移">▶</button>
+      </div>
+      <div class="action-btns">
+        <button class="tBtn btn-hold-act" id="btnHold" title="暂存">📥</button>
+        <button class="tBtn btn-drop" id="btnDrop" title="硬降">⏬</button>
+        <button class="tBtn action btn-pause" id="btnPause" title="暂停">⏸</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== 常量 =====================
+const COLS=10,ROWS=20,BS=30;
+const SHAPES={
+  I:[[0,0,0,0],[1,1,1,1],[0,0,0,0],[0,0,0,0]],
+  O:[[2,2],[2,2]],
+  T:[[0,3,0],[3,3,3],[0,0,0]],
+  S:[[0,4,4],[4,4,0],[0,0,0]],
+  Z:[[5,5,0],[0,5,5],[0,0,0]],
+  J:[[6,0,0],[6,6,6],[0,0,0]],
+  L:[[0,0,7],[7,7,7],[0,0,0]]
+};
+const COLORS={1:'#00f0f0',2:'#f0f000',3:'#a000f0',4:'#00f000',5:'#f00000',6:'#0000f0',7:'#f0a000'};
+const PIECE_NAMES=['I','O','T','S','Z','J','L'];
+
+const LEVELS=[
+  {name:'新手村',   lines:10,  speed:1000, desc:'熟悉基本操作'},
+  {name:'初出茅庐', lines:25,  speed:850,  desc:'速度稍快'},
+  {name:'小试牛刀', lines:45,  speed:700,  desc:'考验反应'},
+  {name:'渐入佳境', lines:70,  speed:550,  desc:'节奏加快'},
+  {name:'高手之路', lines:100, speed:420,  desc:'需要技巧'},
+  {name:'炉火纯青', lines:140, speed:320,  desc:'密集挑战'},
+  {name:'登峰造极', lines:200, speed:240,  desc:'极限速度'},
+  {name:'超凡入圣', lines:300, speed:180,  desc:'传说难度'},
+  {name:'天外飞仙', lines:500, speed:130,  desc:'超越极限'},
+  {name:'方块之神', lines:999, speed:90,   desc:'最终试炼'}
+];
+
+// ===================== 音效 =====================
+const SFX=(()=>{
+  let ctx;
+  function init(){try{if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  function play(freq,dur,type='square',vol=0.08){
+    try{
+      init();if(!ctx)return;
+      const o=ctx.createOscillator(),g=ctx.createGain();
+      o.type=type;o.frequency.value=freq;
+      g.gain.setValueAtTime(vol,ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur);
+      o.connect(g);g.connect(ctx.destination);
+      o.start();o.stop(ctx.currentTime+dur);
+    }catch(e){}
+  }
+  return{
+    move(){play(200,.05)},
+    rotate(){play(300,.06)},
+    drop(){play(150,.1,'triangle',0.12)},
+    hold(){play(400,.08,'sine',0.06)},
+    clear(n){for(let i=0;i<n;i++)setTimeout(()=>play(500+i*100,.15,'sine',0.1),i*60)},
+    levelUp(){[0,2,4,7].forEach((n,i)=>setTimeout(()=>play(400+n*80,.2,'sine',0.1),i*120))},
+    gameOver(){[400,300,200].forEach((f,i)=>setTimeout(()=>play(f,.3,'sawtooth',0.06),i*200))}
+  }
+})();
+
+// ===================== 触觉反馈 =====================
+function haptic(){try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
+
+// ===================== Canvas尺寸自动适应 =====================
+function fitCanvas(){
+  const c=document.getElementById('gameCanvas');
+  const isMobile=window.innerWidth<=768||(window.matchMedia('(hover:none) and (pointer:coarse)').matches);
+  
+  if(isMobile){
+    const vh=window.innerHeight;
+    const topH=document.querySelector('.mobile-top')?.offsetHeight||24;
+    const ctrlH=document.querySelector('.touch-controls')?.offsetHeight||180;
+    const pad=8;
+    const maxH=vh-topH-ctrlH-pad*2;
+    const maxW=window.innerWidth-16;
+    const scale=Math.min(maxW/(COLS*BS), maxH/(ROWS*BS), 0.85);
+    const fw=Math.floor(COLS*BS*scale), fh=Math.floor(ROWS*BS*scale);
+    c.style.width=fw+'px';
+    c.style.height=fh+'px';
+  }else{
+    c.style.width='';c.style.height='';
+  }
+}
+window.addEventListener('resize',fitCanvas);
+window.addEventListener('orientationchange',()=>setTimeout(fitCanvas,200));
+
+// ===================== UI 控制 =====================
+const UI={
+  startScreen(){
+    document.getElementById('startScreen').style.display='flex';
+    document.getElementById('gameScreen').style.display='none';
+    document.getElementById('levelSelect').style.display='none';
+  },
+  showGame(){
+    document.getElementById('startScreen').style.display='none';
+    document.getElementById('gameScreen').style.display='flex';
+    document.getElementById('levelSelect').style.display='none';
+    fitCanvas();
+  },
+  showLevels(){
+    document.getElementById('startScreen').style.display='none';
+    document.getElementById('levelSelect').style.display='flex';
+    const g=document.getElementById('levelGrid');g.innerHTML='';
+    const unlocked=game?game.maxLevel:0;
+    LEVELS.forEach((lv,i)=>{
+      const d=document.createElement('div');
+      d.className='level-card'+(i>unlocked?' locked':'')+(i===unlocked?' current':'');
+      d.innerHTML=`<div class="lnum">${i+1}</div><div class="lname">${lv.name}</div><div class="linfo">${lv.lines}行 · ${lv.desc}</div>`;
+      if(i<=unlocked)d.onclick=()=>{UI.startGame(i)};
+      g.appendChild(d);
+    });
+  },
+  backToStart(){this.startScreen()},
+  startGame(lvl=0){this.showGame();if(game)game.destroy();game=new Tetris(lvl)}
+};
+
+// ===================== 主游戏 =====================
+let game=null;
+class Tetris{
+  constructor(startLevel=0){
+    this.canvas=document.getElementById('gameCanvas');
+    this.ctx=this.canvas.getContext('2d');
+    this.canvas.width=COLS*BS;this.canvas.height=ROWS*BS;
+    
+    this.startLevel=startLevel;
+    this.maxLevel=startLevel;
+    this.level=startLevel;
+    this.loadLevel(startLevel);
+    
+    this.board=this.makeBoard();
+    this.score=0;this.totalLines=0;this.combo=0;
+    this.holdPiece=null;this.canHold=true;
+    this.bag=[];this.nextType=this.pullBag();
+    this.cur=null;
+    this.gameOver=false;this.paused=false;
+    this.dropTimer=0;this.lastTime=0;
+    this.lockDelay=0;this.lockDelayMax=500;this.isLocking=false;
+    
+    this.hideOverlays();
+    this.spawn();
+    this.updateUI();
+    this.drawPreviews();
+    
+    this._onKey=this.onKey.bind(this);
+    document.addEventListener('keydown',this._onKey);
+    this.setupTouchButtons();
+    fitCanvas();
+    this._raf=requestAnimationFrame(t=>this.loop(t));
+  }
+  
+  loadLevel(n){
+    this.level=n;
+    this.lv=LEVELS[n];
+    this.linesThisLevel=0;
+    this.dropInterval=this.lv.speed;
+    if(this.maxLevel===undefined||n>this.maxLevel)this.maxLevel=n;
+  }
+  
+  makeBoard(){return Array.from({length:ROWS},()=>Array(COLS).fill(0))}
+  
+  pullBag(){
+    if(!this.bag.length){
+      this.bag=[0,1,2,3,4,5,6];
+      for(let i=this.bag.length-1;i>0;i--){const j=Math.random()*i+1|0;[this.bag[i],this.bag[j]]=[this.bag[j],this.bag[i]]}
+    }
+    return this.bag.pop();
+  }
+  
+  spawn(){
+    const type=this.nextType;
+    this.nextType=this.pullBag();
+    const shape=SHAPES[PIECE_NAMES[type]];
+    this.cur={type,shape,x:((COLS-shape[0].length)/2)|0,y:type===0?-1:0};
+    this.isLocking=false;this.lockDelay=0;this.canHold=true;
+    if(this.collides(this.cur.shape,this.cur.x,this.cur.y)){
+      this.cur.y--;
+      if(this.collides(this.cur.shape,this.cur.x,this.cur.y)){
+        this.endGame();return;
+      }
+    }
+    this.drawPreviews();
+  }
+  
+  collides(shape,px,py){
+    for(let r=0;r<shape.length;r++)
+      for(let c=0;c<shape[r].length;c++)
+        if(shape[r][c]){
+          const x=px+c,y=py+r;
+          if(x<0||x>=COLS||y>=ROWS)return true;
+          if(y>=0&&this.board[y][x])return true;
+        }
+    return false;
+  }
+  
+  rotate(){
+    if(!this.cur||this.gameOver||this.paused)return;
+    const s=this.cur.shape;
+    const N=s.length;
+    const rot=Array.from({length:N},(_,r)=>Array.from({length:N},(_,c)=>s[N-1-c][r]));
+    const kicks=[0,-1,1,-2,2];
+    for(const dx of kicks){
+      if(!this.collides(rot,this.cur.x+dx,this.cur.y)){
+        this.cur.shape=rot;this.cur.x+=dx;
+        this.resetLock();SFX.rotate();haptic();return;
+      }
+    }
+  }
+  
+  move(dx){
+    if(!this.cur||this.gameOver||this.paused)return;
+    if(!this.collides(this.cur.shape,this.cur.x+dx,this.cur.y)){
+      this.cur.x+=dx;this.resetLock();SFX.move();haptic();
+    }
+  }
+  
+  softDrop(){
+    if(!this.cur||this.gameOver||this.paused)return;
+    if(!this.collides(this.cur.shape,this.cur.x,this.cur.y+1)){
+      this.cur.y++;this.score++;this.dropTimer=0;this.updateUI();
+    }
+  }
+  
+  hardDrop(){
+    if(!this.cur||this.gameOver||this.paused)return;
+    let dist=0;
+    while(!this.collides(this.cur.shape,this.cur.x,this.cur.y+1)){this.cur.y++;dist++}
+    this.score+=dist*2;
+    this.lock();SFX.drop();haptic();
+  }
+  
+  doHold(){
+    if(!this.cur||!this.canHold||this.gameOver||this.paused)return;
+    this.canHold=false;
+    const t=this.cur.type;
+    if(this.holdPiece!==null){
+      const ht=this.holdPiece;this.holdPiece=t;
+      const shape=SHAPES[PIECE_NAMES[ht]];
+      this.cur={type:ht,shape,x:((COLS-shape[0].length)/2)|0,y:0};
+    }else{
+      this.holdPiece=t;this.spawn();
+    }
+    this.isLocking=false;this.lockDelay=0;
+    this.drawPreviews();SFX.hold();haptic();
+  }
+  
+  ghostY(){
+    if(!this.cur)return 0;
+    let y=this.cur.y;
+    while(!this.collides(this.cur.shape,this.cur.x,y+1))y++;
+    return y;
+  }
+  
+  resetLock(){if(this.isLocking){this.lockDelay=0}}
+  
+  lock(){
+    const{shape,x,y}=this.cur;
+    for(let r=0;r<shape.length;r++)
+      for(let c=0;c<shape[r].length;c++)
+        if(shape[r][c]){
+          const by=y+r,bx=x+c;
+          if(by>=0&&by<ROWS&&bx>=0&&bx<COLS)this.board[by][bx]=shape[r][c];
+        }
+    this.clearLines();
+    this.spawn();
+  }
+  
+  clearLines(){
+    const full=[];
+    for(let r=0;r<ROWS;r++)if(this.board[r].every(c=>c))full.push(r);
+    if(!full.length){this.combo=0;this.updateUI();return}
+    
+    this.combo++;
+    SFX.clear(full.length);
+    full.forEach(r=>{
+      for(let c=0;c<COLS;c++)this.spawnParticle(c*BS+BS/2,r*BS+BS/2,COLORS[this.board[r][c]]||'#fff');
+    });
+    for(const r of full.sort((a,b)=>b-a)){
+      this.board.splice(r,1);
+      this.board.unshift(Array(COLS).fill(0));
+    }
+    const n=full.length;
+    const base=[0,100,300,500,800];
+    this.score+=(base[n]||800)*((this.level+1)/2+0.5)*(1+this.combo*0.15)|0;
+    this.totalLines+=n;
+    this.linesThisLevel+=n;
+    this.checkLevelUp();
+    this.updateUI();
+  }
+  
+  checkLevelUp(){
+    if(this.linesThisLevel>=this.lv.lines){
+      if(this.level<LEVELS.length-1){
+        this.level++;
+        this.maxLevel=Math.max(this.maxLevel,this.level);
+        this.loadLevel(this.level);
+        this.showLevelUp();
+        SFX.levelUp();
+      }
+    }
+  }
+  
+  showLevelUp(){
+    document.getElementById('levelUpText').textContent=`第${this.level+1}关 - ${this.lv.name}`;
+    document.getElementById('levelUpOverlay').classList.add('active');
+    this.paused=true;
+  }
+  
+  nextLevel(){
+    document.getElementById('levelUpOverlay').classList.remove('active');
+    this.paused=false;
+    this.updateUI();
+  }
+  
+  endGame(){
+    this.gameOver=true;SFX.gameOver();
+    document.getElementById('goScore').textContent=this.score;
+    document.getElementById('goLevel').textContent=`${this.level+1} - ${this.lv.name}`;
+    document.getElementById('goLines').textContent=this.totalLines;
+    document.getElementById('gameOverOverlay').classList.add('active');
+  }
+  
+  restart(){
+    this.hideOverlays();
+    this.board=this.makeBoard();
+    this.score=0;this.totalLines=0;this.combo=0;
+    this.holdPiece=null;this.canHold=true;
+    this.bag=[];this.nextType=this.pullBag();
+    this.gameOver=false;this.paused=false;
+    this.dropTimer=0;this.isLocking=false;
+    this.loadLevel(this.startLevel);
+    this.spawn();this.updateUI();this.drawPreviews();
+  }
+  
+  toMenu(){
+    this.destroy();
+    UI.startScreen();
+  }
+  
+  hideOverlays(){
+    ['pauseOverlay','levelUpOverlay','gameOverOverlay'].forEach(id=>
+      document.getElementById(id).classList.remove('active'));
+  }
+  
+  togglePause(){
+    if(this.gameOver)return;
+    this.paused=!this.paused;
+    document.getElementById('pauseOverlay').classList.toggle('active',this.paused);
+  }
+  
+  updateUI(){
+    // 桌面端
+    const dScore=document.getElementById('dScore');
+    const dLevel=document.getElementById('dLevel');
+    const dLines=document.getElementById('dLines');
+    const dCombo=document.getElementById('dCombo');
+    const dLevelName=document.getElementById('dLevelName');
+    const dProgress=document.getElementById('dProgress');
+    const dGoal=document.getElementById('dGoal');
+    if(dScore)dScore.textContent=this.score;
+    if(dLevel)dLevel.textContent=this.level+1;
+    if(dLines)dLines.textContent=this.totalLines;
+    if(dCombo)dCombo.textContent=this.combo>0?this.combo:'-';
+    if(dLevelName)dLevelName.textContent=`第${this.level+1}关 · ${this.lv.name}`;
+    if(dProgress)dProgress.style.width=Math.min(this.linesThisLevel/this.lv.lines*100,100)+'%';
+    if(dGoal)dGoal.textContent=`${this.linesThisLevel}/${this.lv.lines} 行`;
+    
+    // 手机端
+    const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v};
+    set('dScoreM',this.score);
+    set('dLevelM',this.level+1);
+    set('dLinesM',this.totalLines);
+    set('dLevelNameM','第'+(this.level+1)+'关·'+this.lv.name);
+    set('dGoalM',this.linesThisLevel+'/'+this.lv.lines);
+  }
+  
+  // 绘制方块
+  drawBlock(ctx,x,y,color,sz=BS,ghost=false){
+    if(ghost){
+      ctx.fillStyle=color+'44';
+      ctx.fillRect(x*sz,y*sz,sz,sz);
+      ctx.strokeStyle=color+'88';ctx.lineWidth=1;
+      ctx.strokeRect(x*sz+.5,y*sz+.5,sz-1,sz-1);
+      return;
+    }
+    ctx.fillStyle=color;
+    ctx.fillRect(x*sz,y*sz,sz,sz);
+    ctx.fillStyle='rgba(255,255,255,0.25)';
+    ctx.fillRect(x*sz,y*sz,sz,2);
+    ctx.fillRect(x*sz,y*sz,2,sz);
+    ctx.fillStyle='rgba(0,0,0,0.25)';
+    ctx.fillRect(x*sz+sz-2,y*sz,2,sz);
+    ctx.fillRect(x*sz,y*sz+sz-2,sz,2);
+  }
+  
+  draw(){
+    const ctx=this.ctx;
+    ctx.fillStyle='#0d0d2b';ctx.fillRect(0,0,this.canvas.width,this.canvas.height);
+    ctx.strokeStyle='rgba(255,255,255,0.04)';ctx.lineWidth=0.5;
+    for(let x=0;x<=COLS;x++){ctx.beginPath();ctx.moveTo(x*BS,0);ctx.lineTo(x*BS,ROWS*BS);ctx.stroke()}
+    for(let y=0;y<=ROWS;y++){ctx.beginPath();ctx.moveTo(0,y*BS);ctx.lineTo(COLS*BS,y*BS);ctx.stroke()}
+    
+    for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+      if(this.board[r][c])this.drawBlock(ctx,c,r,COLORS[this.board[r][c]]);
+    }
+    
+    if(!this.cur||this.paused)return;
+    
+    const gy=this.ghostY();
+    const s=this.cur.shape;
+    for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)
+      if(s[r][c]&&gy+r>=0)this.drawBlock(ctx,this.cur.x+c,gy+r,COLORS[s[r][c]],BS,true);
+    
+    for(let r=0;r<s.length;r++)for(let c=0;c<s[r].length;c++)
+      if(s[r][c]&&this.cur.y+r>=0)this.drawBlock(ctx,this.cur.x+c,this.cur.y+r,COLORS[s[r][c]]);
+  }
+  
+  drawMini(ctx,type,w,h,sz){
+    ctx.clearRect(0,0,w,h);
+    if(type===null||type===undefined)return;
+    const shape=SHAPES[PIECE_NAMES[type]];
+    sz=sz||Math.min((w-4)/shape[0].length,(h-4)/shape.length);
+    const ox=(w-shape[0].length*sz)/2,oy=(h-shape.length*sz)/2;
+    for(let r=0;r<shape.length;r++)for(let c=0;c<shape[r].length;c++){
+      if(shape[r][c]){
+        ctx.fillStyle=COLORS[shape[r][c]];
+        ctx.fillRect(ox+c*sz,oy+r*sz,sz,sz);
+        ctx.fillStyle='rgba(255,255,255,0.2)';
+        ctx.fillRect(ox+c*sz+1,oy+r*sz+1,sz-2,2);
+      }
+    }
+  }
+  
+  drawPreviews(){
+    // 桌面端
+    const nc=document.getElementById('nextCanvas');if(nc){
+      const nctx=nc.getContext('2d');this.drawMini(nctx,this.nextType,100,100);
+    }
+    const hc=document.getElementById('holdCanvas');if(hc){
+      const hctx=hc.getContext('2d');this.drawMini(hctx,this.holdPiece,100,100);
+    }
+    // 手机端
+    const ncm=document.getElementById('nextCanvasM');if(ncm){
+      const nctxm=ncm.getContext('2d');this.drawMini(nctxm,this.nextType,40,36,10);
+    }
+    const hcm=document.getElementById('holdCanvasM');if(hcm){
+      const hctxm=hcm.getContext('2d');this.drawMini(hctxm,this.holdPiece,40,36,10);
+    }
+  }
+  
+  spawnParticle(x,y,color){
+    const el=document.createElement('div');el.className='particle';
+    const sz=4+Math.random()*4;
+    el.style.cssText=`width:${sz}px;height:${sz}px;background:${color};left:${x}px;top:${y}px;--tx:${(Math.random()-.5)*120}px;--ty:${-40-Math.random()*80}px`;
+    document.querySelector('.game-main').appendChild(el);
+    setTimeout(()=>el.remove(),1000);
+  }
+  
+  loop(t){
+    if(this.gameOver){this.draw();return}
+    const dt=t-this.lastTime;this.lastTime=t;
+    
+    if(!this.paused&&this.cur){
+      this.dropTimer+=dt;
+      if(this.isLocking){
+        this.lockDelay+=dt;
+        if(this.lockDelay>=this.lockDelayMax){this.lock();this.isLocking=false;this.lockDelay=0}
+      }else if(this.dropTimer>=this.dropInterval){
+        this.dropTimer=0;
+        if(!this.collides(this.cur.shape,this.cur.x,this.cur.y+1)){
+          this.cur.y++;
+        }else{
+          this.isLocking=true;this.lockDelay=0;
+        }
+      }
+    }
+    this.draw();
+    this._raf=requestAnimationFrame(t2=>this.loop(t2));
+  }
+  
+  // ===================== 键盘控制 =====================
+  onKey(e){
+    if(this.gameOver)return;
+    const k=e.key;
+    switch(k){
+      case'ArrowLeft':e.preventDefault();this.move(-1);break;
+      case'ArrowRight':e.preventDefault();this.move(1);break;
+      case'ArrowDown':e.preventDefault();this.softDrop();break;
+      case'ArrowUp':e.preventDefault();this.rotate();break;
+      case' ':e.preventDefault();this.hardDrop();break;
+      case'c':case'C':this.doHold();break;
+      case'p':case'P':case'Escape':this.togglePause();break;
+    }
+  }
+  
+  // ===================== 触屏按钮 =====================
+  setupTouchButtons(){
+    const bind=(id,fn,repeatMs=0)=>{
+      const el=document.getElementById(id);if(!el)return;
+      let interval=null;
+      const start=e=>{e.preventDefault();fn();if(repeatMs>0){interval=setInterval(fn,repeatMs)}};
+      const stop=e=>{e.preventDefault();if(interval){clearInterval(interval);interval=null}};
+      el.addEventListener('pointerdown',start);
+      el.addEventListener('pointerup',stop);
+      el.addEventListener('pointerleave',stop);
+      el.addEventListener('pointercancel',stop);
+    };
+    
+    bind('btnLeft',()=>this.move(-1),60);
+    bind('btnRight',()=>this.move(1),60);
+    bind('btnDown',()=>this.softDrop(),40);
+    bind('btnUp',()=>this.rotate());
+    bind('btnHold',()=>this.doHold());
+    bind('btnDrop',()=>this.hardDrop());
+    bind('btnPause',()=>this.togglePause());
+  }
+  
+  destroy(){
+    document.removeEventListener('keydown',this._onKey);
+    cancelAnimationFrame(this._raf);
+  }
+}
+</script>
+</body>
+</html>
